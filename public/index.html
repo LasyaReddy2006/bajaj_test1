@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BFHL Tree Processor</title>
+    <!-- Tailwind CSS for rapid styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body class="bg-slate-900 text-slate-100 font-sans min-h-screen p-8">
+    <div class="max-w-6xl mx-auto space-y-8">
+        <!-- Header -->
+        <header class="text-center space-y-2">
+            <h1 class="text-4xl md:text-5xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-blue-400 to-indigo-500 pb-2">
+                Hierarchical Graph Analyzer
+            </h1>
+            <p class="text-slate-400 text-lg">Process node relationships, detect trees, and find cycles.</p>
+        </header>
+
+        <!-- Input Section -->
+        <section class="glass-panel p-6 rounded-2xl shadow-xl border border-slate-700">
+            <label for="nodeInput" class="block text-sm font-semibold text-slate-300 mb-2">Input Nodes Array (JSON Format)</label>
+            <div class="relative">
+                <textarea id="nodeInput" rows="5" class="w-full bg-slate-800/50 text-slate-200 rounded-xl p-4 border border-slate-600 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/50 transition-all font-mono text-sm placeholder-slate-500" placeholder='[&#10;  "A->B", "A->C", "B->D", "C->E", "E->F",&#10;  "X->Y", "Y->Z", "Z->X",&#10;  "P->Q", "Q->R",&#10;  "G->H", "G->H", "G->I",&#10;  "hello", "1->2", "A->"&#10;]'></textarea>
+            </div>
+            <div class="mt-4 flex justify-between items-center">
+                <button id="loadExampleBtn" class="text-sm text-indigo-400 hover:text-indigo-300 transition-colors">Load Example Data</button>
+                <button id="submitBtn" class="px-6 py-2.5 bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 text-white font-semibold rounded-lg shadow-lg hover:shadow-indigo-500/30 transition-all transform hover:-translate-y-0.5 disabled:opacity-50 disabled:cursor-not-allowed flex items-center space-x-2">
+                    <span id="submitText">Analyze Graph</span>
+                    <svg id="loadingSpinner" class="animate-spin h-5 w-5 hidden" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
+                </button>
+            </div>
+        </section>
+
+        <!-- Error Message -->
+        <div id="errorBanner" class="hidden bg-red-500/10 border border-red-500/50 text-red-400 px-4 py-3 rounded-xl flex items-center space-x-3">
+            <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+            <span id="errorText"></span>
+        </div>
+
+        <!-- Results Section (Hidden initially) -->
+        <div id="resultsContainer" class="hidden space-y-8 animate-fade-in">
+            
+            <!-- Summary Stats -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div class="glass-panel p-6 rounded-2xl border border-slate-700 flex flex-col items-center justify-center text-center">
+                    <span class="text-slate-400 text-sm font-semibold uppercase tracking-wider mb-1">Total Trees</span>
+                    <span id="statTrees" class="text-4xl font-bold text-emerald-400">0</span>
+                </div>
+                <div class="glass-panel p-6 rounded-2xl border border-slate-700 flex flex-col items-center justify-center text-center">
+                    <span class="text-slate-400 text-sm font-semibold uppercase tracking-wider mb-1">Total Cycles</span>
+                    <span id="statCycles" class="text-4xl font-bold text-rose-400">0</span>
+                </div>
+                <div class="glass-panel p-6 rounded-2xl border border-slate-700 flex flex-col items-center justify-center text-center">
+                    <span class="text-slate-400 text-sm font-semibold uppercase tracking-wider mb-1">Largest Tree Root</span>
+                    <span id="statLargest" class="text-4xl font-bold text-blue-400">-</span>
+                </div>
+            </div>
+
+            <!-- Issues Section -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="glass-panel p-6 rounded-2xl border border-slate-700">
+                    <h3 class="text-lg font-semibold text-rose-300 mb-4 flex items-center">
+                        <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+                        Invalid Entries
+                    </h3>
+                    <div id="invalidList" class="flex flex-wrap gap-2 text-sm text-slate-300">
+                        <!-- Badges injected here -->
+                    </div>
+                </div>
+                <div class="glass-panel p-6 rounded-2xl border border-slate-700">
+                    <h3 class="text-lg font-semibold text-amber-300 mb-4 flex items-center">
+                        <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7v8a2 2 0 002 2h6M8 7V5a2 2 0 012-2h4.586a1 1 0 01.707.293l4.414 4.414a1 1 0 01.293.707V15a2 2 0 01-2 2h-2M8 7H6a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2v-2"></path></svg>
+                        Duplicate Edges
+                    </h3>
+                    <div id="duplicateList" class="flex flex-wrap gap-2 text-sm text-slate-300">
+                        <!-- Badges injected here -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Hierarchies View -->
+            <div class="glass-panel p-6 rounded-2xl border border-slate-700">
+                <h3 class="text-xl font-semibold text-white mb-6">Generated Hierarchies</h3>
+                <div id="hierarchiesGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    <!-- Cards injected here -->
+                </div>
+            </div>
+
+            <!-- Raw JSON Response -->
+            <div class="mt-8">
+                <details class="group">
+                    <summary class="text-sm font-semibold text-slate-400 cursor-pointer hover:text-slate-300 transition-colors flex items-center">
+                        <svg class="w-4 h-4 mr-2 transform group-open:rotate-90 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+                        View Raw API Response
+                    </summary>
+                    <div class="mt-4 bg-slate-950 p-4 rounded-xl border border-slate-800 overflow-x-auto">
+                        <pre id="rawResponse" class="text-xs text-green-400 font-mono"></pre>
+                    </div>
+                </details>
+            </div>
+
+        </div>
+    </div>
+    <script src="script.js"></script>
+</body>
+</html>
